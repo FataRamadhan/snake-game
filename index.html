@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Ular</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      color: #fff;
+    }
+    h1 { font-size: 28px; margin-bottom: 16px; color: #4ade80; letter-spacing: 2px; }
+    #header {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: #1e2e1e;
+      border-radius: 8px;
+      padding: 8px 20px;
+      text-align: center;
+      border: 1px solid #2d4a2d;
+    }
+    .stat-label { font-size: 12px; color: #aaa; }
+    .stat-val { font-size: 22px; font-weight: bold; color: #4ade80; }
+    #canvas-wrap {
+      border: 3px solid #166534;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    canvas { display: block; }
+    #msg {
+      margin-top: 14px;
+      font-size: 15px;
+      color: #aaa;
+      text-align: center;
+    }
+    #btn {
+      margin-top: 10px;
+      padding: 10px 32px;
+      font-size: 15px;
+      border: 1px solid #4ade80;
+      border-radius: 8px;
+      background: transparent;
+      color: #4ade80;
+      cursor: pointer;
+      letter-spacing: 1px;
+    }
+    #btn:hover { background: #1a3a1a; }
+    #controls {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(2, 48px);
+      gap: 6px;
+    }
+    .ctrl-btn {
+      width: 48px;
+      height: 48px;
+      border: 1px solid #2d4a2d;
+      border-radius: 8px;
+      background: #1e2e1e;
+      color: #4ade80;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .ctrl-btn:active { background: #2a4a2a; transform: scale(0.95); }
+    #hint { margin-top: 8px; font-size: 12px; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>🐍 Game Ular</h1>
+  <div id="header">
+    <div class="stat"><div class="stat-label">Skor</div><div class="stat-val" id="score">0</div></div>
+    <div class="stat"><div class="stat-label">Panjang</div><div class="stat-val" id="length">1</div></div>
+    <div class="stat"><div class="stat-label">Level</div><div class="stat-val" id="level">1</div></div>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="c" width="400" height="400"></canvas>
+  </div>
+  <div id="msg">Tekan tombol atau klik <b>Mulai</b> untuk bermain</div>
+  <button id="btn">Mulai</button>
+  <div id="controls">
+    <div></div>
+    <div class="ctrl-btn" id="up">▲</div>
+    <div></div>
+    <div class="ctrl-btn" id="left">◀</div>
+    <div class="ctrl-btn" id="down">▼</div>
+    <div class="ctrl-btn" id="right">▶</div>
+  </div>
+  <div id="hint">Bisa juga pakai tombol panah keyboard</div>
+
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const COLS = 20, ROWS = 20, CELL = 20;
+    let snake, dir, nextDir, apple, score, running, loopId, level;
+
+    // --- Audio System ---
+    let audioCtx;
+    let musicInterval;
+    let noteIndex = 0;
+    const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63];
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        console.warn("Web Audio API not supported", e);
+      }
+    }
+
+    function playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slideFreq) {
+          osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // ignore audio errors
+      }
+    }
+
+    function playEatSound() { playTone(1200, 'square', 0.1, 0.1, 1800); }
+    function playGameOverSound() { playTone(300, 'sawtooth', 0.6, 0.15, 50); }
+    function playMusicStep() { playTone(notes[noteIndex++ % notes.length], 'triangle', 0.15, 0.05); }
+    
+    function startMusic() {
+      initAudio();
+      if (!audioCtx) return;
+      if (musicInterval) clearInterval(musicInterval);
+      noteIndex = 0;
+      musicInterval = setInterval(playMusicStep, 350);
+    }
+    
+    function stopMusic() {
+      if (musicInterval) clearInterval(musicInterval);
+    }
+    // -------------------
+
+    function rand(n) { return Math.floor(Math.random() * n); }
+
+    function placeApple() {
+      let pos;
+      do {
+        pos = { x: rand(COLS), y: rand(ROWS) };
+      } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+      return pos;
+    }
+
+    function init() {
+      snake = [{ x: 10, y: 10 }];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      level = 1;
+      apple = placeApple();
+      updateStats();
+      draw();
+    }
+
+    function updateStats() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('length').textContent = snake.length;
+      document.getElementById('level').textContent = level;
+    }
+
+    function getSpeed() { return Math.max(80, 200 - (level - 1) * 20); }
+
+    function start() {
+      if (loopId) clearTimeout(loopId);
+      running = true;
+      document.getElementById('btn').textContent = 'Restart';
+      document.getElementById('msg').textContent = 'Gunakan panah keyboard atau tombol di bawah';
+      startMusic();
+      loop();
+    }
+
+    function loop() {
+      if (!running) return;
+      dir = nextDir;
+      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS ||
+          snake.some(s => s.x === head.x && s.y === head.y)) {
+        gameOver();
+        return;
+      }
+
+      snake.unshift(head);
+      if (head.x === apple.x && head.y === apple.y) {
+        playEatSound();
+        score += 10 * level;
+        level = Math.floor(snake.length / 5) + 1;
+        apple = placeApple();
+      } else {
+        snake.pop();
+      }
+
+      updateStats();
+      draw();
+      loopId = setTimeout(loop, getSpeed());
+    }
+
+    function gameOver() {
+      stopMusic();
+      playGameOverSound();
+      running = false;
+      draw();
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 30px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('Game Over!', canvas.width / 2, canvas.height / 2 - 20);
+      ctx.font = '20px Arial';
+      ctx.fillText('Skor: ' + score, canvas.width / 2, canvas.height / 2 + 15);
+      ctx.font = '14px Arial';
+      ctx.fillStyle = '#aaa';
+      ctx.fillText('Klik "Main Lagi" untuk restart', canvas.width / 2, canvas.height / 2 + 45);
+      document.getElementById('msg').textContent = 'Game Over! Skor kamu: ' + score;
+      document.getElementById('btn').textContent = 'Main Lagi';
+    }
+
+    function draw() {
+      ctx.fillStyle = '#1a2e1a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = '#1e341e';
+      ctx.lineWidth = 0.5;
+      for (let i = 0; i <= COLS; i++) {
+        ctx.beginPath(); ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, canvas.height); ctx.stroke();
+      }
+      for (let j = 0; j <= ROWS; j++) {
+        ctx.beginPath(); ctx.moveTo(0, j * CELL); ctx.lineTo(canvas.width, j * CELL); ctx.stroke();
+      }
+
+      drawApple();
+
+      for (let i = snake.length - 1; i >= 0; i--) {
+        const s = snake[i];
+        const ratio = i / snake.length;
+        if (i === 0) {
+          ctx.fillStyle = '#4ade80';
+        } else {
+          const g = Math.floor(180 + (1 - ratio) * 40);
+          ctx.fillStyle = `rgb(${Math.floor(34 + (1-ratio)*20)}, ${g}, ${Math.floor(90+(1-ratio)*30)})`;
+        }
+        const pad = i === 0 ? 1 : 2;
+        ctx.beginPath();
+        ctx.roundRect(s.x * CELL + pad, s.y * CELL + pad, CELL - pad*2, CELL - pad*2, i === 0 ? 5 : 3);
+        ctx.fill();
+        if (i === 0) {
+          ctx.strokeStyle = '#166534';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          drawEyes(s);
+        }
+      }
+    }
+
+    function drawApple() {
+      const ax = apple.x * CELL + CELL / 2;
+      const ay = apple.y * CELL + CELL / 2;
+      const r = CELL / 2 - 2;
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(ax, ay, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fca5a5';
+      ctx.beginPath();
+      ctx.arc(ax - r * 0.25, ay - r * 0.25, r * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.ellipse(ax + 1, ay - r - 1, 4, 2, Math.PI / 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5c3317';
+      ctx.fillRect(ax, ay - r - 3, 2, 4);
+    }
+
+    function drawEyes(s) {
+      const cx = s.x * CELL + CELL / 2;
+      const cy = s.y * CELL + CELL / 2;
+      let ex1, ex2;
+      if (dir.x === 1)       { ex1={x:cx+4,y:cy-3}; ex2={x:cx+4,y:cy+3}; }
+      else if (dir.x === -1) { ex1={x:cx-4,y:cy-3}; ex2={x:cx-4,y:cy+3}; }
+      else if (dir.y === -1) { ex1={x:cx-3,y:cy-4}; ex2={x:cx+3,y:cy-4}; }
+      else                   { ex1={x:cx-3,y:cy+4}; ex2={x:cx+3,y:cy+4}; }
+      [ex1, ex2].forEach(e => {
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(e.x, e.y, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.beginPath(); ctx.arc(e.x, e.y, 1.2, 0, Math.PI*2); ctx.fill();
+      });
+    }
+
+    document.addEventListener('keydown', e => {
+      const keys = {
+        ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1},
+        ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
+        w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0}
+      };
+      if (keys[e.key]) {
+        const nd = keys[e.key];
+        if (nd.x !== -dir.x || nd.y !== -dir.y) nextDir = nd;
+        if (!running) start();
+        e.preventDefault();
+      }
+    });
+
+    ['up','down','left','right'].forEach(id => {
+      const map = {up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+      document.getElementById(id).addEventListener('click', () => {
+        const nd = map[id];
+        if (nd.x !== -dir.x || nd.y !== -dir.y) nextDir = nd;
+        if (!running) start();
+      });
+    });
+
+    document.getElementById('btn').addEventListener('click', () => { init(); start(); });
+
+    init();
+  </script>
+</body>
+</html>
