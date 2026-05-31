@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>To-Do List</title>
+    <!-- Import Google Font 'Poppins' untuk font yang lebih cantik dan modern -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: "Poppins", Arial, sans-serif;
+        background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+        background-attachment: fixed;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        padding: 2rem 1rem;
+      }
+      #app {
+        width: 100%;
+        max-width: 550px;
+        background: rgba(255, 255, 255, 0.4);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        border-radius: 20px;
+        padding: 2rem;
+        box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 1.5rem;
+        text-align: center;
+      }
+      #stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 1.2rem;
+      }
+      .stat {
+        background: #fff;
+        border-radius: 10px;
+        padding: 12px;
+        text-align: center;
+        border: none;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+      }
+      .stat-n {
+        font-size: 24px;
+        font-weight: bold;
+        color: #378add;
+      }
+      .stat-l {
+        font-size: 12px;
+        color: #888;
+        margin-top: 2px;
+      }
+      #add-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 15px;
+      }
+      #add-row input[type="text"],
+      #add-row select,
+      #add-row input[type="date"],
+      #add-btn {
+        font-family: "Poppins", sans-serif;
+      }
+      #add-row input[type="text"] {
+        flex: 1 1 100%; /* Membuat input teks mengambil 1 baris penuh agar tidak memaksakan tempat */
+        padding: 10px 14px;
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        border-radius: 8px;
+        font-size: 14px;
+        outline: none;
+        background: rgba(255, 255, 255, 0.7);
+        transition: all 0.2s ease;
+      }
+      #add-row input[type="text"]:focus {
+        border-color: #378add;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(55, 138, 221, 0.2);
+      }
+      #add-row select,
+      #add-row input[type="date"],
+      #add-btn {
+        flex: 1 1 auto; /* Membagi sisa ruang secara rata di baris kedua */
+      }
+      #add-row select,
+      #add-row input[type="date"] {
+        padding: 10px 8px;
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        border-radius: 8px;
+        font-size: 13px;
+        outline: none;
+        background: rgba(255, 255, 255, 0.7);
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      #add-row select:focus,
+      #add-row input[type="date"]:focus {
+        border-color: #378add;
+        background: #fff;
+      }
+      #add-btn {
+        padding: 10px 18px;
+        background: #378add;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        cursor: pointer;
+        font-weight: 600;
+        font-family: "Poppins", sans-serif;
+        transition:
+          background 0.2s ease,
+          transform 0.1s ease;
+      }
+      #add-btn:hover {
+        background: #2563eb;
+      }
+      #add-btn:active {
+        transform: scale(0.95);
+      }
+      #filters {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+      }
+      .filter-btn {
+        padding: 6px 14px;
+        font-size: 13px;
+        font-family: "Poppins", sans-serif;
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.6);
+        color: #475569;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .filter-btn:hover {
+        background: rgba(255, 255, 255, 0.9);
+      }
+      .filter-btn.active {
+        background: #378add;
+        color: #fff;
+        border-color: #378add;
+        box-shadow: 0 4px 6px rgba(55, 138, 221, 0.3);
+      }
+      #list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        background: #fff;
+        border: none;
+        border-radius: 10px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        transition:
+          transform 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+      .item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.08);
+      }
+      .item.done {
+        opacity: 0.55;
+      }
+      .item input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+        accent-color: #378add;
+        transition: transform 0.2s ease;
+      }
+      .item input[type="checkbox"]:active {
+        transform: scale(0.8);
+      }
+      .item-text {
+        flex: 1;
+        font-size: 14.5px;
+        color: #334155;
+        font-weight: 500;
+        transition: color 0.3s ease;
+      }
+      .item.done .item-text {
+        text-decoration: line-through;
+        color: #94a3b8;
+      }
+      .badge {
+        font-size: 11px;
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-weight: bold;
+      }
+      .badge.tinggi {
+        background: #fcebeb;
+        color: #a32d2d;
+      }
+      .badge.sedang {
+        background: #faeeda;
+        color: #633806;
+      }
+      .badge.rendah {
+        background: #eaf3de;
+        color: #27500a;
+      }
+      .badge.biasa {
+        background: #e8e8e8;
+        color: #555;
+      }
+      .deadline-badge {
+        font-size: 11px;
+        color: #d97706;
+        margin-top: 4px;
+        font-weight: bold;
+      }
+      .del-btn {
+        background: none;
+        border: none;
+        color: #bbb;
+        cursor: pointer;
+        font-size: 18px;
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+      .del-btn:hover {
+        color: #e24b4a;
+        background: #fff0f0;
+      }
+      #empty {
+        text-align: center;
+        padding: 2.5rem;
+        color: #aaa;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <h1>📝 To-Do List</h1>
+      <div id="stats">
+        <div class="stat">
+          <div class="stat-n" id="s-total">0</div>
+          <div class="stat-l">Total</div>
+        </div>
+        <div class="stat">
+          <div class="stat-n" id="s-selesai">0</div>
+          <div class="stat-l">Selesai</div>
+        </div>
+        <div class="stat">
+          <div class="stat-n" id="s-sisa">0</div>
+          <div class="stat-l">Sisa</div>
+        </div>
+      </div>
+      <div id="add-row">
+        <input type="text" id="inp" placeholder="Tambah tugas baru..." />
+        <input type="date" id="deadline" title="Pilih Deadline" />
+        <select id="pri">
+          <option value="biasa" selected>Tanpa Prioritas</option>
+          <option value="rendah">Rendah</option>
+          <option value="sedang">Sedang</option>
+          <option value="tinggi">Tinggi</option>
+        </select>
+        <button id="add-btn">Tambah</button>
+      </div>
+      <div id="filters">
+        <button class="filter-btn active" data-f="semua">Semua</button>
+        <button class="filter-btn" data-f="aktif">Aktif</button>
+        <button class="filter-btn" data-f="selesai">Selesai</button>
+        <button class="filter-btn" data-f="tinggi">Prioritas tinggi</button>
+        <button class="filter-btn" style="background: #fcebeb; color: #a32d2d; border-color: #fcebeb; margin-left: auto" onclick="clearSelesai()">Hapus Selesai</button>
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <script>
+      // Audio System untuk suara semangat
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new AudioContext();
+
+      function playSuccessSound() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        const now = audioCtx.currentTime;
+        // Bikin efek melodi naik yang ceria (C - E - G - C)
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        
+        notes.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.1);
+          
+          gain.gain.setValueAtTime(0, now + i * 0.1);
+          gain.gain.linearRampToValueAtTime(0.15, now + i * 0.1 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.1);
+          
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          
+          osc.start(now + i * 0.1);
+          osc.stop(now + i * 0.1 + 0.1);
+        });
+      }
+
+      // Saran 1: Menyimpan data agar tidak hilang dengan local storage
+      let tasks = JSON.parse(localStorage.getItem("todo_tasks")) || [
+        { id: 1, text: "Belajar JavaScript", done: false, pri: "tinggi", deadline: "" },
+        { id: 2, text: "Push project ke GitHub", done: true, pri: "sedang", deadline: "" },
+        { id: 3, text: "Buat portofolio website", done: false, pri: "tinggi", deadline: "" },
+      ];
+      let filter = "semua";
+      let nextId = tasks.length > 0 ? Math.max(...tasks.map((t) => t.id)) + 1 : 1;
+
+      function saveTasks() {
+        localStorage.setItem("todo_tasks", JSON.stringify(tasks));
+      }
+
+      function getFiltered() {
+        if (filter === "aktif") return tasks.filter((t) => !t.done);
+        if (filter === "selesai") return tasks.filter((t) => t.done);
+        if (filter === "tinggi") return tasks.filter((t) => t.pri === "tinggi");
+        return tasks;
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        const filtered = getFiltered();
+        document.getElementById("s-total").textContent = tasks.length;
+        document.getElementById("s-selesai").textContent = tasks.filter((t) => t.done).length;
+        document.getElementById("s-sisa").textContent = tasks.filter((t) => !t.done).length;
+
+        if (filtered.length === 0) {
+          list.innerHTML = '<div id="empty">Tidak ada tugas di sini</div>';
+          return;
+        }
+
+        list.innerHTML = filtered
+          .map(
+            (t) => `
+        <div class="item${t.done ? " done" : ""}">
+          <input type="checkbox" ${t.done ? "checked" : ""} onchange="toggle(${t.id})">
+          <div class="item-text">
+            <div>${t.text}</div>
+            ${t.deadline ? `<div class="deadline-badge">⏳ Tenggat: ${t.deadline}</div>` : ""}
+          </div>
+          <span class="badge ${t.pri}">${t.pri !== "biasa" ? t.pri : "-"}</span>
+          <button class="del-btn" onclick="del(${t.id})">🗑</button>
+        </div>
+      `,
+          )
+          .join("");
+      }
+
+      function toggle(id) {
+        const t = tasks.find((t) => t.id === id);
+        if (t) t.done = !t.done;
+        saveTasks();
+        render();
+      }
+
+      function del(id) {
+        tasks = tasks.filter((t) => t.id !== id);
+        saveTasks();
+        render();
+      }
+
+      function clearSelesai() {
+        // Saran 2: Hapus tugas yang sudah selesai
+        tasks = tasks.filter((t) => !t.done);
+        saveTasks();
+        render();
+      }
+
+      function addTask() {
+        const inp = document.getElementById("inp");
+        const pri = document.getElementById("pri").value;
+        const deadline = document.getElementById("deadline").value;
+        const text = inp.value.trim();
+        if (!text) return;
+        tasks.unshift({ id: nextId++, text, done: false, pri, deadline });
+        inp.value = "";
+        document.getElementById("deadline").value = "";
+        saveTasks();
+        render();
+        playSuccessSound(); // Memutar suara semangat saat list ditambahkan!
+
+        // Menampilkan notifikasi dekstop saat tersimpan
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("Tugas Ditambahkan", {
+            body: text + (deadline ? ` (Tenggat: ${deadline})` : ""),
+          });
+        }
+      }
+
+      document.getElementById("add-btn").addEventListener("click", addTask);
+      document.getElementById("inp").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") addTask();
+      });
+      document.querySelectorAll(".filter-btn").forEach((btn) => {
+        if (btn.hasAttribute("onclick")) return; // Abaikan filter ke tombol hapus semua
+        btn.addEventListener("click", () => {
+          filter = btn.dataset.f;
+          document.querySelectorAll(".filter-btn:not([onclick])").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          render();
+        });
+      });
+
+      // Minta izin ke os windows/mac untuk notifikasi
+      if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+        Notification.requestPermission();
+      }
+
+      render();
+    </script>
+  </body>
+</html>
